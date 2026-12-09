@@ -24,6 +24,117 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+body.is-locked { overflow: hidden; }
+body.is-locked .app-shell { visibility: hidden; }
+body.is-unlocked .access-gate { display: none; }
+
+.access-gate {
+  position: fixed;
+  z-index: 5000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background:
+    radial-gradient(circle at 18% 18%, rgba(50, 182, 164, 0.28), transparent 30%),
+    radial-gradient(circle at 84% 76%, rgba(92, 137, 171, 0.24), transparent 34%),
+    var(--navy-deep);
+}
+
+.access-gate::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0.13;
+  background-image: linear-gradient(rgba(255,255,255,0.12) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.12) 1px, transparent 1px);
+  background-size: 42px 42px;
+  mask-image: linear-gradient(to bottom, #000, transparent 82%);
+}
+
+.access-card {
+  position: relative;
+  width: min(100%, 430px);
+  padding: 42px;
+  text-align: center;
+  background: rgba(255, 255, 255, 0.98);
+  border: 1px solid rgba(255,255,255,0.35);
+  border-radius: 24px;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.34);
+}
+
+.access-logo {
+  position: relative;
+  width: 58px;
+  height: 58px;
+  margin: 0 auto 20px;
+  border-radius: 18px;
+  background: var(--navy);
+  box-shadow: 0 12px 26px rgba(24, 50, 71, 0.24);
+}
+
+.access-logo span {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+}
+
+.access-logo span::after {
+  content: "";
+  position: absolute;
+  top: 9px;
+  left: 2px;
+  width: 2px;
+  height: 13px;
+  background: #fff;
+}
+
+.access-logo span:nth-child(1) { top: 10px; left: 11px; }
+.access-logo span:nth-child(2) { top: 15px; right: 10px; }
+.access-logo span:nth-child(3) { bottom: 10px; left: 24px; }
+
+.access-eyebrow {
+  margin-bottom: 7px;
+  color: var(--aqua-dark);
+  font-size: 0.76rem;
+  font-weight: 850;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+
+.access-card h1 { margin-bottom: 12px; font-size: clamp(2rem, 6vw, 2.55rem); }
+.access-copy { margin: 0 auto 26px; color: var(--muted); font-size: 0.98rem; line-height: 1.55; }
+.access-field { display: block; margin-bottom: 7px; text-align: left; color: var(--ink); font-size: 0.82rem; font-weight: 800; }
+
+.access-input-row { display: grid; grid-template-columns: 1fr auto; gap: 9px; }
+.access-input-row input {
+  min-width: 0;
+  height: 48px;
+  padding: 0 14px;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid #c7d5dc;
+  border-radius: 11px;
+  outline: none;
+}
+
+.access-input-row input:focus { border-color: var(--aqua-dark); box-shadow: 0 0 0 3px rgba(50, 182, 164, 0.17); }
+.access-input-row button {
+  min-width: 92px;
+  padding: 0 18px;
+  color: #fff;
+  background: var(--aqua-dark);
+  border: 0;
+  border-radius: 11px;
+  font-weight: 850;
+  cursor: pointer;
+}
+
+.access-input-row button:hover { background: #11796d; }
+.access-error { min-height: 21px; margin: 9px 0 0; color: #a43d39; font-size: 0.82rem; font-weight: 700; }
+.access-note { margin: 17px 0 0; color: #8a99a2; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; }
+
 button, input, select { font: inherit; }
 
 .app-shell {
@@ -262,7 +373,7 @@ h1 {
   position: absolute;
   z-index: 500;
   top: 18px;
-  right: 18px;
+  right: 78px;
   padding: 9px 13px;
   color: #fff;
   background: rgba(16, 38, 54, 0.9);
@@ -272,6 +383,23 @@ h1 {
   backdrop-filter: blur(8px);
   font-size: 0.78rem;
   font-weight: 750;
+}
+
+.lock-button {
+  position: absolute;
+  z-index: 500;
+  top: 18px;
+  right: 18px;
+  min-height: 35px;
+  padding: 0 13px;
+  color: var(--navy);
+  background: rgba(255,255,255,0.94);
+  border: 1px solid rgba(16,38,54,0.14);
+  border-radius: 999px;
+  box-shadow: var(--shadow);
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
 }
 
 .mobile-panel-button { display: none; }
@@ -333,7 +461,14 @@ h1 {
     transform: translateX(-50%);
     font-weight: 800;
   }
-  .map-badge { top: 12px; right: 12px; }
+  .map-badge { top: 12px; right: 68px; }
+  .lock-button { top: 12px; right: 12px; }
+}
+
+@media (max-width: 480px) {
+  .access-card { padding: 34px 24px; border-radius: 20px; }
+  .access-input-row { grid-template-columns: 1fr; }
+  .access-input-row button { height: 46px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

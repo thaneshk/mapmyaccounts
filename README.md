@@ -9,6 +9,7 @@ A static, privacy-friendly account headquarters map for GitHub Pages.
 - Opens the account, address, and AD when a location is selected.
 - Imports `.xlsx`, `.xls`, or `.csv` files containing `AD` and `Account` columns. An `Address` column is optional for accounts already included in the default dataset.
 - Stores imported data only in the browser. Unknown locations are sent to OpenStreetMap's Nominatim service for geocoding.
+- Shows a lightweight shared-password entry screen before revealing the app. This is a visual gate for a public static site, not server-side access control.
 
 ## Run locally
 

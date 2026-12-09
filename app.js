@@ -1,8 +1,15 @@
 const DATA_URL = "data/accounts.json";
 const STORAGE_KEY = "map-my-accounts-import-v1";
+const ACCESS_KEY = "map-my-accounts-access";
+const SHARED_PASSWORD = "letsgotoclub";
 const palette = ["#178b7c", "#d76545", "#6b59b5", "#2377a8", "#b07515", "#c34267", "#477547", "#865337"];
 
 const elements = {
+  accessGate: document.querySelector("#access-gate"),
+  accessForm: document.querySelector("#access-form"),
+  accessPassword: document.querySelector("#access-password"),
+  accessError: document.querySelector("#access-error"),
+  appShell: document.querySelector(".app-shell"),
   search: document.querySelector("#search-input"),
   adFilter: document.querySelector("#ad-filter"),
   accountCount: document.querySelector("#account-count"),
@@ -16,7 +23,24 @@ const elements = {
   badge: document.querySelector("#dataset-badge"),
   sidebar: document.querySelector(".sidebar"),
   mobilePanelButton: document.querySelector("#mobile-panel-button"),
+  lockButton: document.querySelector("#lock-button"),
 };
+
+function unlockApp() {
+  sessionStorage.setItem(ACCESS_KEY, "granted");
+  document.body.classList.remove("is-locked");
+  document.body.classList.add("is-unlocked");
+  elements.appShell.removeAttribute("aria-hidden");
+  requestAnimationFrame(() => {
+    map.invalidateSize();
+    fitAll();
+  });
+}
+
+function lockApp() {
+  sessionStorage.removeItem(ACCESS_KEY);
+  window.location.reload();
+}
 
 const map = L.map("map", { zoomControl: false, worldCopyJump: true }).setView([38.8, -96], 4);
 L.control.zoom({ position: "bottomright" }).addTo(map);
@@ -279,6 +303,24 @@ elements.resetButton.addEventListener("click", () => {
   setStatus("Restored the researched headquarters dataset.");
 });
 elements.mobilePanelButton.addEventListener("click", () => toggleMobilePanel());
+elements.lockButton.addEventListener("click", lockApp);
+elements.accessForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (elements.accessPassword.value === SHARED_PASSWORD) {
+    elements.accessError.textContent = "";
+    unlockApp();
+  } else {
+    elements.accessError.textContent = "That password is not correct.";
+    elements.accessPassword.select();
+  }
+});
+
+if (sessionStorage.getItem(ACCESS_KEY) === "granted") {
+  document.body.classList.remove("is-locked");
+  document.body.classList.add("is-unlocked");
+} else {
+  elements.appShell.setAttribute("aria-hidden", "true");
+}
 
 async function initialize() {
   try {

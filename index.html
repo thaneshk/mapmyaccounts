@@ -11,7 +11,27 @@
     <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
     <link rel="stylesheet" href="styles.css" />
   </head>
-  <body>
+  <body class="is-locked">
+    <section class="access-gate" id="access-gate" aria-labelledby="access-title">
+      <div class="access-card">
+        <div class="access-logo" aria-hidden="true">
+          <span></span><span></span><span></span>
+        </div>
+        <p class="access-eyebrow">Private workspace</p>
+        <h1 id="access-title">Map My Accounts</h1>
+        <p class="access-copy">Enter the shared password to view account locations and download the workbook.</p>
+        <form id="access-form" novalidate>
+          <label class="access-field" for="access-password">Password</label>
+          <div class="access-input-row">
+            <input id="access-password" type="password" autocomplete="current-password" required autofocus />
+            <button type="submit">Enter</button>
+          </div>
+          <p class="access-error" id="access-error" role="alert" aria-live="polite"></p>
+        </form>
+        <p class="access-note">Authorized access only</p>
+      </div>
+    </section>
+
     <div class="app-shell">
       <aside class="sidebar" aria-label="Account controls">
         <header class="brand">
@@ -71,6 +91,7 @@
       <main class="map-panel">
         <div id="map" aria-label="Map of account headquarters"></div>
         <div class="map-badge" id="dataset-badge">Researched HQ dataset</div>
+        <button class="lock-button" id="lock-button" type="button">Lock</button>
         <button class="mobile-panel-button" id="mobile-panel-button" type="button" aria-expanded="false">Show accounts</button>
       </main>
     </div>
