@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Explore account headquarters by account director, location, and address." />
+    <title>Map My Accounts</title>
+    <link rel="preconnect" href="https://unpkg.com" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="Account controls">
+        <header class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <span></span><span></span><span></span>
+          </div>
+          <div>
+            <p class="eyebrow">Account intelligence</p>
+            <h1>Map My Accounts</h1>
+          </div>
+        </header>
+
+        <section class="summary" aria-label="Map summary">
+          <div>
+            <strong id="account-count">0</strong>
+            <span>accounts</span>
+          </div>
+          <div>
+            <strong id="ad-count">0</strong>
+            <span>account directors</span>
+          </div>
+        </section>
+
+        <section class="controls" aria-label="Filter accounts">
+          <label class="field">
+            <span>Search</span>
+            <input id="search-input" type="search" placeholder="Account, address, or AD" autocomplete="off" />
+          </label>
+          <label class="field">
+            <span>Account director</span>
+            <select id="ad-filter">
+              <option value="">All account directors</option>
+            </select>
+          </label>
+        </section>
+
+        <div class="actions">
+          <button class="button button-primary" id="upload-button" type="button">Upload Excel or CSV</button>
+          <button class="button button-secondary" id="reset-button" type="button">Reset data</button>
+          <input id="file-input" type="file" accept=".xlsx,.xls,.csv" hidden />
+        </div>
+
+        <p class="status" id="status" role="status" aria-live="polite">Loading account locations…</p>
+
+        <div class="list-heading">
+          <h2>Locations</h2>
+          <span id="visible-count">0 shown</span>
+        </div>
+        <div class="account-list" id="account-list" aria-label="Account locations"></div>
+
+        <footer class="sidebar-footer">
+          <a href="assets/TH_AD_Account_HQ_Addresses.xlsx" download>Download researched workbook</a>
+          <p>Files are processed in your browser. New addresses use OpenStreetMap for geocoding.</p>
+        </footer>
+      </aside>
+
+      <main class="map-panel">
+        <div id="map" aria-label="Map of account headquarters"></div>
+        <div class="map-badge" id="dataset-badge">Researched HQ dataset</div>
+        <button class="mobile-panel-button" id="mobile-panel-button" type="button" aria-expanded="false">Show accounts</button>
+      </main>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
