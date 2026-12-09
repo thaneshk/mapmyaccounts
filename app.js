@@ -2,7 +2,7 @@ const DATA_URL = "data/accounts.json";
 const STORAGE_KEY = "map-my-accounts-import-v1";
 const ACCESS_KEY = "map-my-accounts-access";
 const SHARED_PASSWORD = "letsgotoclub";
-const APP_VERSION = "2026-12-08.1";
+const APP_VERSION = "2026-12-08.2";
 const DEFAULT_CENTER = [39.5, -98.35];
 const DEFAULT_ZOOM = 3;
 const palette = ["#178b7c", "#d76545", "#6b59b5", "#2377a8", "#b07515", "#c34267", "#477547", "#865337"];
@@ -135,7 +135,7 @@ function focusRecord(record) {
   if (window.innerWidth <= 820) toggleMobilePanel(false);
 }
 
-function render() {
+function render(adjustView = false) {
   const records = filteredData();
   clusters.clearLayers();
   markerById = new Map();
@@ -167,13 +167,31 @@ function render() {
     elements.accountList.append(fragment);
   }
   elements.visibleCount.textContent = `${records.length} shown`;
+  if (adjustView) updateViewForFilteredRecords(records);
+}
+
+function fitRecords(records, maxZoom = 7) {
+  const located = records.filter((record) => Number.isFinite(record.lat) && Number.isFinite(record.lng));
+  if (!located.length) return;
+  if (located.length === 1) {
+    map.setView([located[0].lat, located[0].lng], maxZoom, { animate: true });
+    return;
+  }
+  const bounds = L.latLngBounds(located.map((record) => [record.lat, record.lng]));
+  map.fitBounds(bounds, { padding: [58, 58], maxZoom });
 }
 
 function fitAll() {
-  const located = activeData.filter((record) => Number.isFinite(record.lat) && Number.isFinite(record.lng));
-  if (!located.length) return;
-  const bounds = L.latLngBounds(located.map((record) => [record.lat, record.lng]));
-  map.fitBounds(bounds, { padding: [42, 42], maxZoom: 5 });
+  fitRecords(activeData, 5);
+}
+
+function updateViewForFilteredRecords(records) {
+  const hasFilter = elements.search.value.trim() || elements.adFilter.value;
+  if (hasFilter) {
+    fitRecords(records, 7);
+  } else {
+    applyMapView();
+  }
 }
 
 function applyMapView() {
@@ -298,8 +316,8 @@ function toggleMobilePanel(force) {
   elements.mobilePanelButton.textContent = open ? "Hide accounts" : "Show accounts";
 }
 
-elements.search.addEventListener("input", render);
-elements.adFilter.addEventListener("change", render);
+elements.search.addEventListener("input", () => render(true));
+elements.adFilter.addEventListener("change", () => render(true));
 elements.uploadButton.addEventListener("click", () => elements.fileInput.click());
 elements.fileInput.addEventListener("change", async () => {
   const [file] = elements.fileInput.files;
