@@ -2,6 +2,9 @@ const DATA_URL = "data/accounts.json";
 const STORAGE_KEY = "map-my-accounts-import-v1";
 const ACCESS_KEY = "map-my-accounts-access";
 const SHARED_PASSWORD = "letsgotoclub";
+const APP_VERSION = "2026-12-08.1";
+const DEFAULT_CENTER = [39.5, -98.35];
+const DEFAULT_ZOOM = 3;
 const palette = ["#178b7c", "#d76545", "#6b59b5", "#2377a8", "#b07515", "#c34267", "#477547", "#865337"];
 
 const elements = {
@@ -34,11 +37,11 @@ function unlockApp() {
   elements.appShell.removeAttribute("aria-hidden");
   requestAnimationFrame(() => {
     map.invalidateSize();
-    fitAll();
+    applyMapView();
   });
   window.setTimeout(() => {
     map.invalidateSize();
-    fitAll();
+    applyMapView();
   }, 120);
 }
 
@@ -47,7 +50,7 @@ function lockApp() {
   window.location.reload();
 }
 
-const map = L.map("map", { zoomControl: false, worldCopyJump: true }).setView([38.8, -96], 4);
+const map = L.map("map", { zoomControl: false, worldCopyJump: true }).setView(DEFAULT_CENTER, DEFAULT_ZOOM);
 L.control.zoom({ position: "bottomright" }).addTo(map);
 L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
   maxZoom: 19,
@@ -64,6 +67,7 @@ map.addLayer(clusters);
 let defaultData = [];
 let activeData = [];
 let markerById = new Map();
+let currentViewMode = "default";
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -172,15 +176,24 @@ function fitAll() {
   map.fitBounds(bounds, { padding: [42, 42], maxZoom: 5 });
 }
 
-function applyDataset(records, label, persist = false) {
+function applyMapView() {
+  if (currentViewMode === "default") {
+    map.setView(DEFAULT_CENTER, DEFAULT_ZOOM, { animate: false });
+  } else {
+    fitAll();
+  }
+}
+
+function applyDataset(records, label, persist = false, viewMode = "fit") {
   activeData = records.map((record, index) => ({ ...record, id: index + 1 }));
+  currentViewMode = viewMode;
   populateAdFilter();
   elements.search.value = "";
   elements.adFilter.value = "";
   elements.badge.textContent = label;
   if (persist) localStorage.setItem(STORAGE_KEY, JSON.stringify(activeData));
   render();
-  fitAll();
+  applyMapView();
 }
 
 function normalizeKey(value) {
@@ -304,7 +317,7 @@ elements.fileInput.addEventListener("change", async () => {
 });
 elements.resetButton.addEventListener("click", () => {
   localStorage.removeItem(STORAGE_KEY);
-  applyDataset(defaultData, "Researched HQ dataset");
+  applyDataset(defaultData, "Researched HQ dataset", false, "default");
   setStatus("Restored the researched headquarters dataset.");
 });
 elements.mobilePanelButton.addEventListener("click", () => toggleMobilePanel());
@@ -342,12 +355,32 @@ async function initialize() {
         localStorage.removeItem(STORAGE_KEY);
       }
     }
-    applyDataset(defaultData, "Researched HQ dataset");
+    applyDataset(defaultData, "Researched HQ dataset", false, "default");
     setStatus("Showing researched headquarters locations.");
   } catch (error) {
     console.error(error);
     setStatus(error.message || "The map could not be loaded.", true);
   }
 }
+
+async function checkForUpdate() {
+  try {
+    const response = await fetch(`version.json?t=${Date.now()}`, { cache: "no-store" });
+    if (!response.ok) return;
+    const latest = await response.json();
+    if (latest.version && latest.version !== APP_VERSION) {
+      const nextUrl = new URL(window.location.href);
+      nextUrl.searchParams.set("version", latest.version);
+      window.location.replace(nextUrl.toString());
+    }
+  } catch {
+    // Stay on the current version when the network is temporarily unavailable.
+  }
+}
+
+window.setInterval(checkForUpdate, 60000);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") checkForUpdate();
+});
 
 initialize();
