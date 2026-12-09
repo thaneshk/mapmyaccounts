@@ -28,6 +28,7 @@ const elements = {
 
 function unlockApp() {
   sessionStorage.setItem(ACCESS_KEY, "granted");
+  window.scrollTo({ top: 0, left: 0, behavior: "instant" });
   document.body.classList.remove("is-locked");
   document.body.classList.add("is-unlocked");
   elements.appShell.removeAttribute("aria-hidden");
@@ -35,6 +36,10 @@ function unlockApp() {
     map.invalidateSize();
     fitAll();
   });
+  window.setTimeout(() => {
+    map.invalidateSize();
+    fitAll();
+  }, 120);
 }
 
 function lockApp() {
