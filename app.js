@@ -1,13 +1,13 @@
 const DATA_URL = "data/accounts.json";
-const STORAGE_KEY = "map-my-accounts-import-v1";
-const PROFILES_KEY = "map-my-accounts-profiles-v1";
-const ACTIVE_PROFILE_KEY = "map-my-accounts-active-profile-v1";
 const ACCESS_KEY = "map-my-accounts-access";
 const SHARED_PASSWORD = "letsgotoclub";
-const APP_VERSION = "2026-12-09.1";
+const APP_VERSION = "2026-12-09.2";
+const SUPABASE_URL = "https://ltkqdlrdtyrrdtpctcpo.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_WrfVjpcVFc1rg2nc1pxC5Q_HAOL0_xx";
 const DEFAULT_CENTER = [39.5, -98.35];
 const DEFAULT_ZOOM = 3;
 const palette = ["#178b7c", "#d76545", "#6b59b5", "#2377a8", "#b07515", "#c34267", "#477547", "#865337"];
+const cloud = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 
 const elements = {
   accessGate: document.querySelector("#access-gate"),
@@ -30,11 +30,18 @@ const elements = {
   mobilePanelButton: document.querySelector("#mobile-panel-button"),
   lockButton: document.querySelector("#lock-button"),
   profileAvatar: document.querySelector("#profile-avatar"),
-  profileSelect: document.querySelector("#profile-select"),
-  createProfileButton: document.querySelector("#create-profile-button"),
+  profileNameDisplay: document.querySelector("#profile-name-display"),
+  profileEmailDisplay: document.querySelector("#profile-email-display"),
+  profileActionButton: document.querySelector("#profile-action-button"),
   profileDialog: document.querySelector("#profile-dialog"),
   profileForm: document.querySelector("#profile-form"),
   profileName: document.querySelector("#profile-name"),
+  profileNameField: document.querySelector("#profile-name-field"),
+  profileEmail: document.querySelector("#profile-email"),
+  profilePassword: document.querySelector("#profile-password"),
+  profileSubmitButton: document.querySelector("#profile-submit-button"),
+  profileModeButton: document.querySelector("#profile-mode-button"),
+  profileDialogCopy: document.querySelector("#profile-dialog-copy"),
   profileFormError: document.querySelector("#profile-form-error"),
   profileDialogClose: document.querySelector("#profile-dialog-close"),
   profileCancelButton: document.querySelector("#profile-cancel-button"),
@@ -79,55 +86,33 @@ let defaultData = [];
 let activeData = [];
 let markerById = new Map();
 let currentViewMode = "default";
-let profiles = [];
-let activeProfileId = "";
+let currentSession = null;
+let currentProfile = null;
+let profileAuthMode = "create";
 
 function profileInitials(name) {
   const parts = String(name || "Default").trim().split(/\s+/).filter(Boolean);
   return parts.slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "D";
 }
 
-function activeProfile() {
-  return profiles.find((profile) => profile.id === activeProfileId) || null;
-}
-
-function saveProfiles() {
-  localStorage.setItem(PROFILES_KEY, JSON.stringify(profiles));
-  if (activeProfileId) localStorage.setItem(ACTIVE_PROFILE_KEY, activeProfileId);
-  else localStorage.removeItem(ACTIVE_PROFILE_KEY);
-}
-
-function renderProfiles() {
-  elements.profileSelect.replaceChildren(new Option("Default workspace", ""));
-  profiles.forEach((profile) => elements.profileSelect.add(new Option(profile.name, profile.id)));
-  elements.profileSelect.value = activeProfileId;
-  const profile = activeProfile();
-  elements.profileAvatar.textContent = profileInitials(profile?.name);
-  elements.profileAvatar.title = profile ? profile.name : "Default workspace";
-  elements.uploadButton.disabled = !profile;
-  elements.uploadButton.title = profile ? `Upload a sheet for ${profile.name}` : "Create a profile before uploading a sheet";
-}
-
-function applyActiveProfile(announce = true) {
-  const profile = activeProfile();
-  renderProfiles();
-  if (!profile) {
-    applyDataset(defaultData, "Researched HQ dataset", false, "default");
-    if (announce) setStatus("Create or choose a profile to upload your own account sheet.");
-    return;
-  }
-  if (Array.isArray(profile.dataset) && profile.dataset.length) {
-    applyDataset(profile.dataset, `${profile.name} · ${profile.fileName || "Imported dataset"}`);
-    if (announce) setStatus(`Showing ${profile.name}'s uploaded account sheet.`);
-  } else {
-    applyDataset(defaultData, `${profile.name} · Default dataset`, false, "default");
-    if (announce) setStatus(`${profile.name} is using the default account sheet.`);
-  }
+function renderProfileState() {
+  const signedIn = Boolean(currentSession && currentProfile);
+  const name = currentProfile?.display_name || "Default workspace";
+  elements.profileAvatar.textContent = profileInitials(name);
+  elements.profileAvatar.title = name;
+  elements.profileNameDisplay.textContent = name;
+  elements.profileEmailDisplay.textContent = currentSession?.user?.email || "Not signed in";
+  elements.profileActionButton.textContent = signedIn ? "Sign out" : "Create profile";
+  elements.uploadButton.disabled = !signedIn;
+  elements.uploadButton.title = signedIn
+    ? `Upload a sheet for ${name}`
+    : "Create or sign in to a profile before uploading a sheet";
 }
 
 function openProfileDialog() {
   elements.profileForm.reset();
   elements.profileFormError.textContent = "";
+  setProfileAuthMode("create");
   elements.profileDialog.showModal();
   window.setTimeout(() => elements.profileName.focus(), 0);
 }
@@ -136,22 +121,40 @@ function closeProfileDialog() {
   elements.profileDialog.close();
 }
 
-function createProfile(name) {
+function setProfileAuthMode(mode) {
+  profileAuthMode = mode;
+  const creating = mode === "create";
+  elements.profileNameField.hidden = !creating;
+  elements.profileName.required = creating;
+  elements.profilePassword.autocomplete = creating ? "new-password" : "current-password";
+  elements.profileSubmitButton.disabled = false;
+  elements.profileSubmitButton.textContent = creating ? "Create profile" : "Sign in";
+  elements.profileModeButton.textContent = creating
+    ? "Already have a profile? Sign in"
+    : "Need a profile? Create one";
+  elements.profileDialogCopy.textContent = creating
+    ? "Create a cloud profile so your account sheet follows you across devices."
+    : "Sign in to load your saved account sheet.";
+  elements.profileFormError.textContent = "";
+  elements.profileFormError.classList.remove("success");
+}
+
+async function submitProfileAuth(name, email, password) {
   const cleanName = String(name).trim().replace(/\s+/g, " ");
-  if (!cleanName) throw new Error("Enter your name to create a profile.");
-  if (profiles.some((profile) => profile.name.toLowerCase() === cleanName.toLowerCase())) {
-    throw new Error("A profile with that name already exists on this browser.");
-  }
-  const profile = {
-    id: `profile-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-    name: cleanName,
-    createdAt: new Date().toISOString(),
-  };
-  profiles.push(profile);
-  activeProfileId = profile.id;
-  saveProfiles();
-  applyActiveProfile(false);
-  setStatus(`${profile.name}'s profile is ready. Upload an Excel or CSV file to replace the default sheet.`);
+  const cleanEmail = String(email).trim().toLowerCase();
+  if (!cleanEmail || !cleanEmail.includes("@")) throw new Error("Enter a valid work email address.");
+  if (String(password).length < 8) throw new Error("Use at least 8 characters for your profile password.");
+  if (profileAuthMode === "create" && !cleanName) throw new Error("Enter your name to create a profile.");
+  const result = profileAuthMode === "create"
+    ? await cloud.auth.signUp({
+      email: cleanEmail,
+      password,
+      options: { data: { display_name: cleanName } },
+    })
+    : await cloud.auth.signInWithPassword({ email: cleanEmail, password });
+  const { error } = result;
+  if (error) throw error;
+  if (!result.data.session) throw new Error("Your account was created, but email confirmation is still required.");
 }
 
 function escapeHtml(value) {
@@ -287,21 +290,13 @@ function applyMapView() {
   }
 }
 
-function applyDataset(records, label, persist = false, viewMode = "fit") {
+function applyDataset(records, label, viewMode = "fit") {
   activeData = records.map((record, index) => ({ ...record, id: index + 1 }));
   currentViewMode = viewMode;
   populateAdFilter();
   elements.search.value = "";
   elements.adFilter.value = "";
   elements.badge.textContent = label;
-  if (persist) {
-    const profile = activeProfile();
-    if (profile) {
-      profile.dataset = activeData;
-      profile.updatedAt = new Date().toISOString();
-      saveProfiles();
-    }
-  }
   render();
   applyMapView();
 }
@@ -388,20 +383,69 @@ async function locateImportedRows(rows) {
 }
 
 async function importFile(file) {
+  if (!currentSession || !currentProfile) throw new Error("Create or sign in to your profile before uploading a sheet.");
   const buffer = await file.arrayBuffer();
   const workbook = XLSX.read(buffer, { type: "array" });
   const rows = rowsFromWorkbook(workbook);
   if (!rows.length) throw new Error("The file has no account rows.");
   const result = await locateImportedRows(rows);
   if (!result.located.length) throw new Error("No account locations could be mapped.");
-  const profile = activeProfile();
-  if (!profile) throw new Error("Create or choose a profile before uploading a sheet.");
-  profile.fileName = file.name;
-  applyDataset(result.located, `${profile.name} · ${file.name}`, true);
+  setStatus(`Saving ${result.located.length} accounts to ${currentProfile.display_name}'s profile…`);
+  const accountRows = result.located.map(({ ad, account, address, lat, lng }) => ({ ad, account, address, lat, lng }));
+  const { data: savedCount, error } = await cloud.rpc("replace_my_accounts", {
+    account_rows: accountRows,
+    source_file_name: file.name,
+  });
+  if (error) throw error;
+  currentProfile.source_file = file.name;
+  currentProfile.dataset_updated_at = new Date().toISOString();
+  applyDataset(result.located, `${currentProfile.display_name} · ${file.name}`);
   const message = result.unresolved
-    ? `Mapped ${result.located.length} accounts; ${result.unresolved} could not be located.`
-    : `Mapped all ${result.located.length} accounts from ${file.name}.`;
+    ? `Saved ${savedCount} accounts; ${result.unresolved} could not be located.`
+    : `Saved all ${savedCount} accounts from ${file.name}.`;
   setStatus(message, Boolean(result.unresolved));
+}
+
+async function loadCloudWorkspace() {
+  const { data: sessionData, error: sessionError } = await cloud.auth.getSession();
+  if (sessionError) throw sessionError;
+  currentSession = sessionData.session;
+  currentProfile = null;
+
+  if (!currentSession) {
+    renderProfileState();
+    applyDataset(defaultData, "Researched HQ dataset", "default");
+    setStatus("Showing the default dataset. Create a profile to save your own sheet securely.");
+    return;
+  }
+
+  const fallbackName = String(
+    currentSession.user.user_metadata?.display_name
+      || currentSession.user.email?.split("@")[0]
+      || "Account owner",
+  ).trim();
+  const { data: profile, error: profileError } = await cloud
+    .from("profiles")
+    .upsert({ id: currentSession.user.id, display_name: fallbackName }, { onConflict: "id" })
+    .select()
+    .single();
+  if (profileError) throw profileError;
+  currentProfile = profile;
+  renderProfileState();
+
+  const { data: accounts, error: accountsError } = await cloud
+    .from("accounts")
+    .select("ad, account, address, lat, lng")
+    .order("id", { ascending: true });
+  if (accountsError) throw accountsError;
+
+  if (accounts.length) {
+    applyDataset(accounts, `${profile.display_name} · ${profile.source_file || "Cloud dataset"}`);
+    setStatus(`Welcome back, ${profile.display_name}. Your cloud account sheet is loaded.`);
+  } else {
+    applyDataset(defaultData, `${profile.display_name} · Default dataset`, "default");
+    setStatus(`${profile.display_name} is signed in and using the default account sheet.`);
+  }
 }
 
 function toggleMobilePanel(force) {
@@ -414,8 +458,8 @@ function toggleMobilePanel(force) {
 elements.search.addEventListener("input", () => render(true));
 elements.adFilter.addEventListener("change", () => render(true));
 elements.uploadButton.addEventListener("click", () => {
-  if (!activeProfile()) {
-    setStatus("Create a profile before uploading your account sheet.", true);
+  if (!currentSession || !currentProfile) {
+    setStatus("Create or sign in to your profile before uploading your account sheet.", true);
     openProfileDialog();
     return;
   }
@@ -435,38 +479,67 @@ elements.fileInput.addEventListener("change", async () => {
     elements.fileInput.value = "";
   }
 });
-elements.resetButton.addEventListener("click", () => {
-  const profile = activeProfile();
-  if (profile) {
-    delete profile.dataset;
-    delete profile.fileName;
-    delete profile.updatedAt;
-    saveProfiles();
-    applyActiveProfile(false);
-    setStatus(`${profile.name} is back on the default account sheet.`);
-  } else {
-    applyDataset(defaultData, "Researched HQ dataset", false, "default");
-    setStatus("Showing the default researched headquarters dataset.");
+elements.resetButton.addEventListener("click", async () => {
+  elements.resetButton.disabled = true;
+  try {
+    if (currentSession && currentProfile) {
+      const { error } = await cloud.rpc("replace_my_accounts", {
+        account_rows: [],
+        source_file_name: "",
+      });
+      if (error) throw error;
+      currentProfile.source_file = null;
+      currentProfile.dataset_updated_at = null;
+      applyDataset(defaultData, `${currentProfile.display_name} · Default dataset`, "default");
+      setStatus(`${currentProfile.display_name} is back on the default account sheet.`);
+    } else {
+      applyDataset(defaultData, "Researched HQ dataset", "default");
+      setStatus("Showing the default researched headquarters dataset.");
+    }
+  } catch (error) {
+    console.error(error);
+    setStatus(error.message || "The cloud dataset could not be reset.", true);
+  } finally {
+    elements.resetButton.disabled = false;
   }
 });
-elements.profileSelect.addEventListener("change", () => {
-  activeProfileId = elements.profileSelect.value;
-  saveProfiles();
-  applyActiveProfile();
+elements.profileActionButton.addEventListener("click", async () => {
+  if (!currentSession) {
+    openProfileDialog();
+    return;
+  }
+  elements.profileActionButton.disabled = true;
+  try {
+    const { error } = await cloud.auth.signOut();
+    if (error) throw error;
+    await loadCloudWorkspace();
+  } catch (error) {
+    console.error(error);
+    setStatus(error.message || "Could not sign out.", true);
+  } finally {
+    elements.profileActionButton.disabled = false;
+  }
 });
-elements.createProfileButton.addEventListener("click", openProfileDialog);
 elements.profileDialogClose.addEventListener("click", closeProfileDialog);
 elements.profileCancelButton.addEventListener("click", closeProfileDialog);
 elements.profileDialog.addEventListener("click", (event) => {
   if (event.target === elements.profileDialog) closeProfileDialog();
 });
-elements.profileForm.addEventListener("submit", (event) => {
+elements.profileModeButton.addEventListener("click", () => {
+  setProfileAuthMode(profileAuthMode === "create" ? "signin" : "create");
+  window.setTimeout(() => (profileAuthMode === "create" ? elements.profileName : elements.profileEmail).focus(), 0);
+});
+elements.profileForm.addEventListener("submit", async (event) => {
   event.preventDefault();
+  elements.profileSubmitButton.disabled = true;
+  elements.profileFormError.classList.remove("success");
   try {
-    createProfile(elements.profileName.value);
+    await submitProfileAuth(elements.profileName.value, elements.profileEmail.value, elements.profilePassword.value);
     closeProfileDialog();
+    await loadCloudWorkspace();
   } catch (error) {
     elements.profileFormError.textContent = error.message;
+    elements.profileSubmitButton.disabled = false;
   }
 });
 elements.mobilePanelButton.addEventListener("click", () => toggleMobilePanel());
@@ -494,41 +567,7 @@ async function initialize() {
     const response = await fetch(DATA_URL);
     if (!response.ok) throw new Error("Could not load the account dataset.");
     defaultData = await response.json();
-    try {
-      const savedProfiles = JSON.parse(localStorage.getItem(PROFILES_KEY) || "[]");
-      profiles = Array.isArray(savedProfiles) ? savedProfiles : [];
-    } catch {
-      localStorage.removeItem(PROFILES_KEY);
-      profiles = [];
-    }
-
-    const legacyDataset = localStorage.getItem(STORAGE_KEY);
-    if (legacyDataset && !profiles.length) {
-      try {
-        profiles.push({
-          id: `profile-${Date.now()}-legacy`,
-          name: "My saved data",
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-          fileName: "Previous import",
-          dataset: JSON.parse(legacyDataset),
-        });
-        localStorage.removeItem(STORAGE_KEY);
-      } catch {
-        localStorage.removeItem(STORAGE_KEY);
-      }
-    }
-
-    const savedActiveId = localStorage.getItem(ACTIVE_PROFILE_KEY) || "";
-    activeProfileId = profiles.some((profile) => profile.id === savedActiveId)
-      ? savedActiveId
-      : (profiles[0]?.id || "");
-    saveProfiles();
-    applyActiveProfile(false);
-    const profile = activeProfile();
-    setStatus(profile
-      ? `Welcome back, ${profile.name}. ${profile.dataset ? "Your uploaded sheet is loaded." : "The default sheet is loaded."}`
-      : "Showing the default dataset. Create a profile to upload your own sheet.");
+    await loadCloudWorkspace();
   } catch (error) {
     console.error(error);
     setStatus(error.message || "The map could not be loaded.", true);
