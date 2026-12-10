@@ -166,75 +166,23 @@ button, input, select { font: inherit; }
 }
 
 .profile-panel {
-  display: grid;
-  grid-template-columns: 38px minmax(0, 1fr) auto;
-  gap: 10px;
-  align-items: center;
   margin: 0 28px 16px;
-  padding: 11px;
-  background: #f2f7f8;
-  border: 1px solid #dce8ec;
-  border-radius: 14px;
-}
-
-.profile-avatar {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  color: #fff;
-  background: var(--navy);
-  border-radius: 12px;
-  font-size: 0.8rem;
-  font-weight: 850;
-  letter-spacing: 0.03em;
-}
-
-.profile-picker { min-width: 0; }
-.profile-picker span {
-  display: block;
-  margin-bottom: 2px;
-  color: var(--muted);
-  font-size: 0.68rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.profile-picker strong,
-.profile-picker small {
-  display: block;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.profile-picker strong {
-  color: var(--navy-deep);
-  font-size: 0.84rem;
-  font-weight: 800;
-}
-
-.profile-picker small {
-  margin-top: 2px;
-  color: var(--muted);
-  font-size: 0.68rem;
 }
 
 .profile-create-button {
-  min-height: 34px;
-  padding: 0 10px;
-  color: var(--aqua-dark);
-  background: #fff;
-  border: 1px solid #bedad6;
-  border-radius: 9px;
-  font-size: 0.74rem;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 14px;
+  color: #fff;
+  background: var(--navy);
+  border: 0;
+  border-radius: 11px;
+  font-size: 0.82rem;
   font-weight: 850;
   cursor: pointer;
 }
 
-.profile-create-button:hover { background: #e9f7f5; }
+.profile-create-button:hover { background: var(--navy-deep); }
 .profile-create-button:disabled { opacity: 0.55; cursor: wait; }
 
 .brand-mark {
@@ -720,8 +668,6 @@ h1 {
   .access-card { padding: 34px 24px; border-radius: 20px; }
   .access-input-row { grid-template-columns: 1fr; }
   .access-input-row button { height: 46px; }
-  .profile-panel { grid-template-columns: 38px minmax(0, 1fr); }
-  .profile-create-button { grid-column: 1 / -1; }
   .profile-form { padding: 32px 24px 24px; }
   .planner-drawer { width: 100%; padding: 24px; }
   .planner-open-button { right: 12px; bottom: 84px; }

@@ -2,7 +2,7 @@ const DATA_URL = "data/accounts.json";
 const THANESH_DATA_URL = "data/thanesh-accounts.json";
 const ACCESS_KEY = "map-my-accounts-access";
 const SHARED_PASSWORD = "letsgotoclub";
-const APP_VERSION = "2026-12-10.3";
+const APP_VERSION = "2026-12-10.4";
 const SUPABASE_URL = "https://ltkqdlrdtyrrdtpctcpo.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_WrfVjpcVFc1rg2nc1pxC5Q_HAOL0_xx";
 const DEFAULT_CENTER = [37.3294709, -121.8947723];
@@ -32,9 +32,6 @@ const elements = {
   sidebar: document.querySelector(".sidebar"),
   mobilePanelButton: document.querySelector("#mobile-panel-button"),
   lockButton: document.querySelector("#lock-button"),
-  profileAvatar: document.querySelector("#profile-avatar"),
-  profileNameDisplay: document.querySelector("#profile-name-display"),
-  profileEmailDisplay: document.querySelector("#profile-email-display"),
   profileActionButton: document.querySelector("#profile-action-button"),
   profileDialog: document.querySelector("#profile-dialog"),
   profileForm: document.querySelector("#profile-form"),
@@ -103,19 +100,10 @@ let currentProfile = null;
 let profileAuthMode = "create";
 const tripLayer = L.layerGroup().addTo(map);
 
-function profileInitials(name) {
-  const parts = String(name || "Default").trim().split(/\s+/).filter(Boolean);
-  return parts.slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "D";
-}
-
 function renderProfileState() {
   const signedIn = Boolean(currentSession && currentProfile);
   const name = currentProfile?.display_name || "Default workspace";
-  elements.profileAvatar.textContent = profileInitials(name);
-  elements.profileAvatar.title = name;
-  elements.profileNameDisplay.textContent = name;
-  elements.profileEmailDisplay.textContent = currentSession?.user?.email || "Not signed in";
-  elements.profileActionButton.textContent = signedIn ? "Sign out" : "Sign Up / Sign In";
+  elements.profileActionButton.textContent = signedIn ? "Sign Out" : "Sign Up / Sign In";
   elements.uploadButton.disabled = !signedIn;
   elements.uploadButton.title = signedIn
     ? `Upload a sheet for ${name}`
