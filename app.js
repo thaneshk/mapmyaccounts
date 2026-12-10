@@ -1,11 +1,11 @@
 const DATA_URL = "data/accounts.json";
 const ACCESS_KEY = "map-my-accounts-access";
 const SHARED_PASSWORD = "letsgotoclub";
-const APP_VERSION = "2026-12-09.2";
+const APP_VERSION = "2026-12-10.1";
 const SUPABASE_URL = "https://ltkqdlrdtyrrdtpctcpo.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_WrfVjpcVFc1rg2nc1pxC5Q_HAOL0_xx";
-const DEFAULT_CENTER = [39.5, -98.35];
-const DEFAULT_ZOOM = 3;
+const DEFAULT_CENTER = [37.3294709, -121.8947723];
+const DEFAULT_ZOOM = 14;
 const palette = ["#178b7c", "#d76545", "#6b59b5", "#2377a8", "#b07515", "#c34267", "#477547", "#865337"];
 const cloud = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 
@@ -22,6 +22,7 @@ const elements = {
   visibleCount: document.querySelector("#visible-count"),
   accountList: document.querySelector("#account-list"),
   uploadButton: document.querySelector("#upload-button"),
+  templateDownload: document.querySelector("#template-download"),
   resetButton: document.querySelector("#reset-button"),
   fileInput: document.querySelector("#file-input"),
   status: document.querySelector("#status"),
@@ -45,6 +46,14 @@ const elements = {
   profileFormError: document.querySelector("#profile-form-error"),
   profileDialogClose: document.querySelector("#profile-dialog-close"),
   profileCancelButton: document.querySelector("#profile-cancel-button"),
+  plannerOpenButton: document.querySelector("#planner-open-button"),
+  plannerCloseButton: document.querySelector("#planner-close-button"),
+  plannerDrawer: document.querySelector("#planner-drawer"),
+  plannerPrompt: document.querySelector("#planner-prompt"),
+  plannerExample: document.querySelector("#planner-example"),
+  plannerSubmit: document.querySelector("#planner-submit"),
+  plannerStatus: document.querySelector("#planner-status"),
+  plannerResult: document.querySelector("#planner-result"),
 };
 
 function unlockApp() {
@@ -89,6 +98,7 @@ let currentViewMode = "default";
 let currentSession = null;
 let currentProfile = null;
 let profileAuthMode = "create";
+const tripLayer = L.layerGroup().addTo(map);
 
 function profileInitials(name) {
   const parts = String(name || "Default").trim().split(/\s+/).filter(Boolean);
@@ -107,6 +117,11 @@ function renderProfileState() {
   elements.uploadButton.title = signedIn
     ? `Upload a sheet for ${name}`
     : "Create or sign in to a profile before uploading a sheet";
+  elements.templateDownload.classList.toggle("is-disabled", !signedIn);
+  elements.templateDownload.setAttribute("aria-disabled", String(!signedIn));
+  elements.templateDownload.title = signedIn
+    ? "Download the Excel upload template"
+    : "Create or sign in to a profile before downloading the template";
 }
 
 function openProfileDialog() {
@@ -292,6 +307,10 @@ function applyMapView() {
 
 function applyDataset(records, label, viewMode = "fit") {
   activeData = records.map((record, index) => ({ ...record, id: index + 1 }));
+  tripLayer.clearLayers();
+  elements.plannerResult.hidden = true;
+  elements.plannerResult.replaceChildren();
+  elements.plannerStatus.textContent = "";
   currentViewMode = viewMode;
   populateAdFilter();
   elements.search.value = "";
@@ -318,17 +337,24 @@ function rowsFromWorkbook(workbook) {
       const adIndex = headers.findIndex((value) => ["ad", "account director"].includes(value));
       const accountIndex = headers.findIndex((value) => ["account", "account name"].includes(value));
       const addressIndex = headers.findIndex((value) => ["address", "hq address", "headquarters address"].includes(value));
+      if (addressIndex < 0) throw new Error('The upload must include an "Address" column. Download the latest template and try again.');
       return rows
         .slice(headerRowIndex + 1)
-        .filter((row) => row[adIndex] && row[accountIndex])
+        .filter((row) => row[adIndex] || row[accountIndex] || row[addressIndex])
         .map((row) => ({
           ad: String(row[adIndex]).trim(),
           account: String(row[accountIndex]).trim(),
-          address: addressIndex >= 0 ? String(row[addressIndex]).trim() : "",
-        }));
+          address: String(row[addressIndex]).trim(),
+        }))
+        .map((row, index) => {
+          if (!row.ad || !row.account || !row.address) {
+            throw new Error(`Row ${headerRowIndex + index + 2} is missing an AD, Account, or Address.`);
+          }
+          return row;
+        });
     }
   }
-  throw new Error('No sheet has both "AD" and "Account" columns.');
+  throw new Error('No sheet has the required "AD", "Account", and "Address" columns.');
 }
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -414,8 +440,8 @@ async function loadCloudWorkspace() {
 
   if (!currentSession) {
     renderProfileState();
-    applyDataset(defaultData, "Researched HQ dataset", "default");
-    setStatus("Showing the default dataset. Create a profile to save your own sheet securely.");
+    applyDataset(defaultData, "Adobe HQ · Default", "default");
+    setStatus("Showing Adobe HQ. Create a profile to download the template and upload your own account locations.");
     return;
   }
 
@@ -443,8 +469,215 @@ async function loadCloudWorkspace() {
     applyDataset(accounts, `${profile.display_name} · ${profile.source_file || "Cloud dataset"}`);
     setStatus(`Welcome back, ${profile.display_name}. Your cloud account sheet is loaded.`);
   } else {
-    applyDataset(defaultData, `${profile.display_name} · Default dataset`, "default");
-    setStatus(`${profile.display_name} is signed in and using the default account sheet.`);
+    applyDataset(defaultData, `${profile.display_name} · Adobe HQ`, "default");
+    setStatus(`${profile.display_name} is signed in. Download the template, add account locations, and upload it here.`);
+  }
+}
+
+const CITY_COORDINATES = {
+  "Atlanta": [33.749, -84.388],
+  "Boston": [42.3601, -71.0589],
+  "Chicago": [41.8781, -87.6298],
+  "Dallas": [32.7767, -96.797],
+  "Denver": [39.7392, -104.9903],
+  "Houston": [29.7604, -95.3698],
+  "Las Vegas": [36.1699, -115.1398],
+  "Los Angeles": [34.0522, -118.2437],
+  "Miami": [25.7617, -80.1918],
+  "New York": [40.7128, -74.006],
+  "Orlando": [28.5383, -81.3792],
+  "Phoenix": [33.4484, -112.074],
+  "San Francisco": [37.7749, -122.4194],
+  "San Jose": [37.3382, -121.8863],
+  "Seattle": [47.6062, -122.3321],
+  "Washington DC": [38.9072, -77.0369],
+};
+
+function milesBetween(first, second) {
+  const toRadians = (value) => value * Math.PI / 180;
+  const [lat1, lng1] = first;
+  const [lat2, lng2] = second;
+  const dLat = toRadians(lat2 - lat1);
+  const dLng = toRadians(lng2 - lng1);
+  const a = Math.sin(dLat / 2) ** 2
+    + Math.cos(toRadians(lat1)) * Math.cos(toRadians(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 3958.8 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function cityFromAddress(address) {
+  const parts = String(address).split(",").map((part) => part.trim()).filter(Boolean);
+  const stateIndex = parts.findIndex((part) => /^[A-Z]{2}(?:\s+\d{5}(?:-\d{4})?)?$/i.test(part));
+  if (stateIndex > 0) return parts[stateIndex - 1];
+  return parts.length >= 3 ? parts[parts.length - 2] : "";
+}
+
+function destinationCatalog() {
+  const catalog = Object.entries(CITY_COORDINATES).map(([name, coordinates]) => ({ name, coordinates }));
+  const dynamic = new Map();
+  activeData.forEach((record) => {
+    const city = cityFromAddress(record.address);
+    if (!city || !Number.isFinite(record.lat) || !Number.isFinite(record.lng)) return;
+    const key = city.toLowerCase();
+    if (!dynamic.has(key)) dynamic.set(key, { name: city, points: [] });
+    dynamic.get(key).points.push([record.lat, record.lng]);
+  });
+  dynamic.forEach(({ name, points }, key) => {
+    if (catalog.some((city) => city.name.toLowerCase() === key)) return;
+    const coordinates = points.reduce((sum, point) => [sum[0] + point[0], sum[1] + point[1]], [0, 0])
+      .map((value) => value / points.length);
+    catalog.push({ name, coordinates });
+  });
+  return catalog;
+}
+
+function findDestinations(prompt) {
+  const query = prompt.toLowerCase();
+  return destinationCatalog()
+    .map((city) => ({ ...city, index: query.indexOf(city.name.toLowerCase()) }))
+    .filter((city) => city.index >= 0)
+    .sort((a, b) => a.index - b.index);
+}
+
+function nearestNeighbor(records, origin) {
+  const remaining = [...records];
+  const ordered = [];
+  let cursor = origin;
+  while (remaining.length) {
+    remaining.sort((a, b) => milesBetween(cursor, [a.lat, a.lng]) - milesBetween(cursor, [b.lat, b.lng]));
+    const next = remaining.shift();
+    ordered.push(next);
+    cursor = [next.lat, next.lng];
+  }
+  return ordered;
+}
+
+function createTravelPlan(prompt) {
+  const destinations = findDestinations(prompt);
+  if (!destinations.length) {
+    throw new Error("Name at least one city, such as Miami, Orlando, Seattle, or San Jose.");
+  }
+  const assigned = new Set();
+  const groups = destinations.map((destination) => {
+    const nearby = activeData.filter((record) => {
+      if (assigned.has(record.id) || !Number.isFinite(record.lat) || !Number.isFinite(record.lng)) return false;
+      return milesBetween(destination.coordinates, [record.lat, record.lng]) <= 100;
+    });
+    const accounts = nearestNeighbor(nearby, destination.coordinates);
+    accounts.forEach((record) => assigned.add(record.id));
+    return { ...destination, accounts };
+  });
+  return { prompt, groups, stops: groups.flatMap((group) => group.accounts) };
+}
+
+function showTripOnMap(stops) {
+  tripLayer.clearLayers();
+  if (!stops.length) return;
+  const points = stops.map((record) => [record.lat, record.lng]);
+  if (points.length > 1) {
+    L.polyline(points, { color: "#183247", weight: 4, opacity: 0.72, dashArray: "8 8" }).addTo(tripLayer);
+  }
+  stops.forEach((record, index) => {
+    const icon = L.divIcon({
+      className: "",
+      html: `<div class="trip-stop-marker">${index + 1}</div>`,
+      iconSize: [28, 28],
+      iconAnchor: [14, 14],
+    });
+    L.marker([record.lat, record.lng], { icon, title: `Stop ${index + 1}: ${record.account}` })
+      .bindPopup(popupHtml(record))
+      .addTo(tripLayer);
+  });
+  const bounds = L.latLngBounds(points);
+  map.fitBounds(bounds, { padding: [70, 70], maxZoom: points.length === 1 ? 12 : 8 });
+}
+
+function renderTravelPlan(plan) {
+  const sections = plan.groups.map((group, dayIndex) => {
+    const visits = group.accounts.length
+      ? `<ol>${group.accounts.map((record) => `<li><strong>${escapeHtml(record.account)}</strong>${escapeHtml(record.address)}<br>AD · ${escapeHtml(record.ad)}</li>`).join("")}</ol>`
+      : `<p class="no-visits">No uploaded accounts were found within 100 miles of ${escapeHtml(group.name)}.</p>`;
+    return `<section><h3>Day ${dayIndex + 1} · ${escapeHtml(group.name)}</h3>${visits}</section>`;
+  }).join("");
+  elements.plannerResult.innerHTML = `${sections}<section id="planner-ai-section" hidden><h3>AI-recommended schedule</h3><div class="planner-ai-copy" id="planner-ai-copy"></div></section>`;
+  elements.plannerResult.hidden = false;
+}
+
+function extractAiText(response) {
+  if (typeof response === "string") return response;
+  if (typeof response?.message?.content === "string") return response.message.content;
+  if (Array.isArray(response?.message?.content)) {
+    return response.message.content.map((item) => item?.text || item?.content || "").join("\n").trim();
+  }
+  if (typeof response?.text === "string") return response.text;
+  return "";
+}
+
+async function addAiSchedule(plan) {
+  if (!window.puter?.ai?.chat || !plan.stops.length) return false;
+  const accountContext = plan.groups.map((group, dayIndex) => ({
+    day: dayIndex + 1,
+    city: group.name,
+    visits: group.accounts.map(({ account, address, ad }) => ({ account, address, ad })),
+  }));
+  const aiPrompt = `You are a practical business travel planner. Create a concise day-by-day visit schedule for this request: "${plan.prompt}".
+
+Use only the companies and addresses in this JSON; never invent an account, address, flight, hotel, or meeting time:
+${JSON.stringify(accountContext)}
+
+Preserve the city order. Suggest sensible morning/afternoon sequencing, a lunch or buffer, and when to drive to the next city. Clearly label travel-time estimates as approximate and advise the traveler to confirm meetings and live traffic. Keep the answer under 250 words.`;
+  const response = await Promise.race([
+    window.puter.ai.chat(aiPrompt),
+    new Promise((_, reject) => window.setTimeout(() => reject(new Error("AI response timed out.")), 15000)),
+  ]);
+  const text = extractAiText(response);
+  if (!text) return false;
+  const section = document.querySelector("#planner-ai-section");
+  const copy = document.querySelector("#planner-ai-copy");
+  copy.textContent = text;
+  section.hidden = false;
+  return true;
+}
+
+function togglePlanner(force) {
+  const open = typeof force === "boolean" ? force : !elements.plannerDrawer.classList.contains("is-open");
+  elements.plannerDrawer.classList.toggle("is-open", open);
+  elements.plannerDrawer.setAttribute("aria-hidden", String(!open));
+  if (open) window.setTimeout(() => elements.plannerPrompt.focus(), 120);
+}
+
+async function buildTravelPlan() {
+  const prompt = elements.plannerPrompt.value.trim();
+  if (!prompt) {
+    elements.plannerStatus.textContent = "Tell me which city or cities you are visiting.";
+    elements.plannerStatus.classList.add("error");
+    return;
+  }
+  elements.plannerSubmit.disabled = true;
+  elements.plannerStatus.classList.remove("error");
+  elements.plannerStatus.textContent = "Matching your mapped accounts to the trip…";
+  try {
+    const plan = createTravelPlan(prompt);
+    renderTravelPlan(plan);
+    showTripOnMap(plan.stops);
+    if (!plan.stops.length) {
+      elements.plannerStatus.textContent = "The route is ready, but none of your mapped accounts are near those cities.";
+      return;
+    }
+    elements.plannerStatus.textContent = "The local route is ready. Asking AI to turn it into a practical schedule…";
+    try {
+      const enhanced = await addAiSchedule(plan);
+      elements.plannerStatus.textContent = enhanced
+        ? `Planned ${plan.stops.length} account visit${plan.stops.length === 1 ? "" : "s"}. Confirm meeting times and live traffic before travelling.`
+        : `Planned ${plan.stops.length} account visit${plan.stops.length === 1 ? "" : "s"} locally.`;
+    } catch (aiError) {
+      console.warn("AI schedule unavailable; keeping the local plan.", aiError);
+      elements.plannerStatus.textContent = "Your local route is ready. AI wording was unavailable, so the account plan above is the fallback.";
+    }
+  } catch (error) {
+    elements.plannerStatus.textContent = error.message || "The trip could not be planned.";
+    elements.plannerStatus.classList.add("error");
+  } finally {
+    elements.plannerSubmit.disabled = false;
   }
 }
 
@@ -457,6 +690,12 @@ function toggleMobilePanel(force) {
 
 elements.search.addEventListener("input", () => render(true));
 elements.adFilter.addEventListener("change", () => render(true));
+elements.templateDownload.addEventListener("click", (event) => {
+  if (currentSession && currentProfile) return;
+  event.preventDefault();
+  setStatus("Create or sign in to a profile before downloading the upload template.", true);
+  openProfileDialog();
+});
 elements.uploadButton.addEventListener("click", () => {
   if (!currentSession || !currentProfile) {
     setStatus("Create or sign in to your profile before uploading your account sheet.", true);
@@ -490,11 +729,11 @@ elements.resetButton.addEventListener("click", async () => {
       if (error) throw error;
       currentProfile.source_file = null;
       currentProfile.dataset_updated_at = null;
-      applyDataset(defaultData, `${currentProfile.display_name} · Default dataset`, "default");
-      setStatus(`${currentProfile.display_name} is back on the default account sheet.`);
+      applyDataset(defaultData, `${currentProfile.display_name} · Adobe HQ`, "default");
+      setStatus(`${currentProfile.display_name} is back on the Adobe HQ default.`);
     } else {
-      applyDataset(defaultData, "Researched HQ dataset", "default");
-      setStatus("Showing the default researched headquarters dataset.");
+      applyDataset(defaultData, "Adobe HQ · Default", "default");
+      setStatus("Showing Adobe HQ, the default location.");
     }
   } catch (error) {
     console.error(error);
@@ -543,6 +782,16 @@ elements.profileForm.addEventListener("submit", async (event) => {
   }
 });
 elements.mobilePanelButton.addEventListener("click", () => toggleMobilePanel());
+elements.plannerOpenButton.addEventListener("click", () => togglePlanner(true));
+elements.plannerCloseButton.addEventListener("click", () => togglePlanner(false));
+elements.plannerExample.addEventListener("click", () => {
+  elements.plannerPrompt.value = "I am travelling to Miami. What should my travel plan be? Could I also visit accounts in Orlando?";
+  elements.plannerPrompt.focus();
+});
+elements.plannerSubmit.addEventListener("click", buildTravelPlan);
+elements.plannerPrompt.addEventListener("keydown", (event) => {
+  if ((event.metaKey || event.ctrlKey) && event.key === "Enter") buildTravelPlan();
+});
 elements.lockButton.addEventListener("click", lockApp);
 elements.accessForm.addEventListener("submit", (event) => {
   event.preventDefault();

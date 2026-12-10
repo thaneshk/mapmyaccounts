@@ -1,16 +1,18 @@
 # Map My Accounts
 
-A static, privacy-friendly account headquarters map for GitHub Pages.
+A GitHub Pages account-location map with Supabase profiles, spreadsheet uploads, and AI-assisted travel planning.
 
 ## What it does
 
-- Maps the researched headquarters for every account in the included dataset.
+- Shows Adobe corporate headquarters (AD: Anil C) as the single default location.
 - Filters by account director and searches across accounts, addresses, and AD names.
 - Opens the account, address, and AD when a location is selected.
-- Imports `.xlsx`, `.xls`, or `.csv` files containing `AD` and `Account` columns. An `Address` column is optional for accounts already included in the default dataset.
+- Lets signed-in users download `assets/Map_My_Accounts_Template.xlsx`, fill in `AD`, `Account`, and `Address`, and upload the completed file.
+- Imports `.xlsx`, `.xls`, or `.csv` files containing the required `AD`, `Account`, and `Address` columns.
 - Lets each colleague create a Supabase-backed profile with their email and a personal password.
 - Stores each signed-in user's imported account rows separately in Postgres with Row Level Security, so profiles sync across devices without exposing one colleague's data to another.
-- Processes Excel files in the browser. Unknown locations are sent to OpenStreetMap's Nominatim service for geocoding before the mapped rows are saved.
+- Processes Excel files in the browser. Addresses are sent to OpenStreetMap's Nominatim service for geocoding before the mapped rows are saved.
+- Builds a city-by-city account route locally and can ask Puter.js AI to turn the selected stops into a concise business-travel schedule. Selected account names and addresses are sent to Puter only after the user submits a travel prompt.
 - Shows a lightweight shared-password entry screen before revealing the app. This is a visual gate for a public static site, not server-side access control.
 
 ## Run locally
