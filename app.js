@@ -2,7 +2,7 @@ const DATA_URL = "data/accounts.json";
 const THANESH_DATA_URL = "data/thanesh-accounts.json";
 const ACCESS_KEY = "map-my-accounts-access";
 const SHARED_PASSWORD = "letsgotoclub";
-const APP_VERSION = "2026-12-10.9";
+const APP_VERSION = "2026-12-10.10";
 const SUPABASE_URL = "https://ltkqdlrdtyrrdtpctcpo.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_WrfVjpcVFc1rg2nc1pxC5Q_HAOL0_xx";
 const DEFAULT_CENTER = [37.3294709, -121.8947723];
@@ -87,6 +87,7 @@ map.addLayer(clusters);
 let defaultData = [];
 let thaneshData = [];
 let activeData = [];
+let parentAccountKeys = new Set();
 let markerById = new Map();
 let currentViewMode = "default";
 let currentSession = null;
@@ -172,10 +173,21 @@ function colorFor(value) {
   return palette[Math.abs(hash) % palette.length];
 }
 
-function markerIcon(ad) {
+function accountKey(record) {
+  return `${record.ad}|${record.account}|${record.address}`.toLowerCase();
+}
+
+function isParentAccount(record) {
+  return parentAccountKeys.has(accountKey(record));
+}
+
+function markerIcon(record) {
+  const parent = isParentAccount(record);
   return L.divIcon({
     className: "",
-    html: `<div class="account-marker" style="background:${colorFor(ad)}"><span></span></div>`,
+    html: parent
+      ? `<div class="account-marker parent-account-marker" aria-label="Parent account"><span>★</span></div>`
+      : `<div class="account-marker" style="background:${colorFor(record.ad)}"><span></span></div>`,
     iconSize: [28, 34],
     iconAnchor: [14, 32],
     popupAnchor: [0, -30],
@@ -183,7 +195,8 @@ function markerIcon(ad) {
 }
 
 function popupHtml(record) {
-  return `<div class="popup-account">${escapeHtml(record.account)}</div>
+  const parentBadge = isParentAccount(record) ? `<div class="parent-account-badge">★ Parent account</div>` : "";
+  return `${parentBadge}<div class="popup-account">${escapeHtml(record.account)}</div>
     <div class="popup-address">${escapeHtml(record.address)}</div>
     <div class="popup-ad">AD · ${escapeHtml(record.ad)}</div>`;
 }
@@ -231,7 +244,7 @@ function render(adjustView = false) {
 
   records.forEach((record) => {
     if (!Number.isFinite(record.lat) || !Number.isFinite(record.lng)) return;
-    const marker = L.marker([record.lat, record.lng], { icon: markerIcon(record.ad), title: record.account })
+    const marker = L.marker([record.lat, record.lng], { icon: markerIcon(record), title: record.account })
       .bindPopup(popupHtml(record));
     markerById.set(record.id, marker);
     clusters.addLayer(marker);
@@ -248,8 +261,9 @@ function render(adjustView = false) {
     records.forEach((record) => {
       const button = document.createElement("button");
       button.type = "button";
-      button.className = "account-card";
-      button.innerHTML = `<strong>${escapeHtml(record.account)}</strong><span>${escapeHtml(record.address)}</span><span class="ad-line">${escapeHtml(record.ad)}</span>`;
+      const parent = isParentAccount(record);
+      button.className = `account-card${parent ? " parent-account-card" : ""}`;
+      button.innerHTML = `<strong>${parent ? '<span class="parent-star" aria-label="Parent account" title="Parent account">★</span>' : ""}${escapeHtml(record.account)}</strong><span>${escapeHtml(record.address)}</span><span class="ad-line">${escapeHtml(record.ad)}</span>`;
       button.addEventListener("click", () => focusRecord(record));
       fragment.append(button);
     });
@@ -892,6 +906,7 @@ async function initialize() {
     const [defaultResponse, thaneshResponse] = await Promise.all([fetch(DATA_URL), fetch(THANESH_DATA_URL)]);
     if (!defaultResponse.ok || !thaneshResponse.ok) throw new Error("Could not load the account datasets.");
     [defaultData, thaneshData] = await Promise.all([defaultResponse.json(), thaneshResponse.json()]);
+    parentAccountKeys = new Set(thaneshData.slice(0, 57).map(accountKey));
     await loadCloudWorkspace();
   } catch (error) {
     console.error(error);

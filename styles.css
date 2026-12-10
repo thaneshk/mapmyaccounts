@@ -372,6 +372,8 @@ h1 {
 
 .list-heading h2 { margin: 0; font-size: 0.98rem; }
 .list-heading span { color: var(--muted); font-size: 0.78rem; }
+.list-heading .parent-legend { display: block; margin-top: 4px; color: #9b6500; font-size: 0.72rem; font-weight: 800; }
+.list-heading .parent-legend span { color: #d99a16; }
 
 .account-list {
   flex: 1;
@@ -397,6 +399,10 @@ h1 {
 .account-card strong { display: block; margin-bottom: 4px; color: var(--navy-deep); font-size: 0.95rem; }
 .account-card span { display: block; color: var(--muted); font-size: 0.78rem; line-height: 1.42; }
 .account-card .ad-line { margin-top: 5px; color: var(--aqua-dark); font-weight: 750; }
+.account-card.parent-account-card { background: #fffcf4; box-shadow: inset 4px 0 #e3a51f; }
+.account-card.parent-account-card:hover,
+.account-card.parent-account-card:focus-visible { background: #fff7df; }
+.account-card strong .parent-star { display: inline; margin-right: 7px; color: #d99a16; font-size: 1rem; }
 
 .empty-state { padding: 32px 28px; color: var(--muted); line-height: 1.5; }
 
@@ -600,6 +606,17 @@ h1 {
 }
 
 .account-marker span { width: 7px; height: 7px; background: #fff; border-radius: 50%; transform: rotate(45deg); }
+.account-marker.parent-account-marker { background: #e3a51f; border-color: #fff8df; box-shadow: 0 0 0 2px #9b6500, 0 4px 12px rgba(16, 38, 54, 0.4); }
+.account-marker.parent-account-marker span {
+  width: auto;
+  height: auto;
+  color: #fff;
+  background: transparent;
+  border-radius: 0;
+  font-size: 15px;
+  line-height: 1;
+  transform: rotate(45deg);
+}
 
 .marker-cluster-small,
 .marker-cluster-medium,
@@ -614,6 +631,7 @@ h1 {
 .popup-account { margin-bottom: 7px; color: var(--navy-deep); font-size: 1.05rem; font-weight: 850; }
 .popup-address { margin-bottom: 10px; color: #405765; line-height: 1.45; }
 .popup-ad { padding-top: 9px; color: var(--aqua-dark); border-top: 1px solid var(--line); font-size: 0.8rem; font-weight: 800; }
+.parent-account-badge { display: inline-block; margin-bottom: 8px; padding: 4px 8px; color: #795000; background: #fff3cf; border: 1px solid #efd48c; border-radius: 999px; font-size: 0.72rem; font-weight: 850; }
 
 @media (max-width: 820px) {
   .app-shell { display: block; }

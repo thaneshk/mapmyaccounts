@@ -6,6 +6,7 @@ A GitHub Pages account-location map with Supabase profiles, spreadsheet uploads,
 
 - Shows Adobe corporate headquarters (AD: CMT) as the single default location.
 - Provides separate reset choices for the Adobe default and Thanesh's expanded 409-account parent and sub-account list.
+- Highlights the original 57 parent accounts with gold stars on the map, in the location list, and in account popups.
 - Filters by account director and searches across accounts, addresses, and AD names.
 - Opens the account, address, and AD when a location is selected.
 - Lets signed-in users download `assets/Map_My_Accounts_Template.xlsx`, fill in `AD`, `Account`, and `Address`, and upload the completed file.
