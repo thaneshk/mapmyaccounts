@@ -4,7 +4,7 @@ A GitHub Pages account-location map with Supabase profiles, spreadsheet uploads,
 
 ## What it does
 
-- Shows Adobe corporate headquarters (AD: Anil C) as the single default location.
+- Shows Adobe corporate headquarters (AD: CMT) as the single default location.
 - Provides separate reset choices for the Adobe default and Thanesh's 57-account headquarters list.
 - Filters by account director and searches across accounts, addresses, and AD names.
 - Opens the account, address, and AD when a location is selected.
