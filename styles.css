@@ -520,7 +520,6 @@ h1 {
 .planner-result li strong { display: block; color: var(--navy-deep); }
 .planner-result .no-visits { margin: 7px 0 0; color: var(--muted); font-size: 0.82rem; line-height: 1.45; }
 .planner-ai-copy { white-space: pre-wrap; color: #405765; font-size: 0.84rem; line-height: 1.55; }
-.planner-privacy { margin: 18px 0 0; padding-top: 14px; color: #7c8c96; border-top: 1px solid var(--line); font-size: 0.68rem; line-height: 1.45; }
 .trip-stop-marker {
   display: grid;
   place-items: center;
