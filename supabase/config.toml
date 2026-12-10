@@ -1,0 +1,4 @@
+project_id = "ltkqdlrdtyrrdtpctcpo"
+
+[functions.plan-trip]
+verify_jwt = true

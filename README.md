@@ -12,7 +12,7 @@ A GitHub Pages account-location map with Supabase profiles, spreadsheet uploads,
 - Lets each colleague create a Supabase-backed profile with their email and a personal password.
 - Stores each signed-in user's imported account rows separately in Postgres with Row Level Security, so profiles sync across devices without exposing one colleague's data to another.
 - Processes Excel files in the browser. Addresses are sent to OpenStreetMap's Nominatim service for geocoding before the mapped rows are saved.
-- Builds a city-by-city account route locally and can ask Puter.js AI to turn the selected stops into a concise business-travel schedule. Selected account names and addresses are sent to Puter only after the user submits a travel prompt.
+- Builds a city-by-city account route locally and calls an authenticated Supabase Edge Function to turn the selected stops into a concise Groq-generated business-travel schedule. The Groq API key stays in Supabase secrets and is never exposed to the browser.
 - Shows a lightweight shared-password entry screen before revealing the app. This is a visual gate for a public static site, not server-side access control.
 
 ## Run locally

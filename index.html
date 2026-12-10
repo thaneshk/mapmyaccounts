@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
-    <link rel="stylesheet" href="styles.css?v=2026-12-10.1" />
+    <link rel="stylesheet" href="styles.css?v=2026-12-10.2" />
   </head>
   <body class="is-locked">
     <section class="access-gate" id="access-gate" aria-labelledby="access-title">
@@ -123,7 +123,7 @@
           <button class="button button-primary planner-submit" id="planner-submit" type="button">Build my travel plan</button>
           <p class="planner-status" id="planner-status" role="status" aria-live="polite"></p>
           <div class="planner-result" id="planner-result" hidden></div>
-          <p class="planner-privacy">AI wording is provided through Puter’s free allowance. When used, the selected account names and addresses are sent to Puter; the route itself is also generated locally.</p>
+          <p class="planner-privacy">Your route is generated locally. For the written schedule, selected account names and addresses are sent securely through Supabase to Groq—no additional sign-in is required.</p>
         </aside>
       </main>
     </div>
@@ -159,7 +159,6 @@
     <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="https://js.puter.com/v2/"></script>
-    <script src="app.js?v=2026-12-10.1"></script>
+    <script src="app.js?v=2026-12-10.2"></script>
   </body>
 </html>

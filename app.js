@@ -1,7 +1,7 @@
 const DATA_URL = "data/accounts.json";
 const ACCESS_KEY = "map-my-accounts-access";
 const SHARED_PASSWORD = "letsgotoclub";
-const APP_VERSION = "2026-12-10.1";
+const APP_VERSION = "2026-12-10.2";
 const SUPABASE_URL = "https://ltkqdlrdtyrrdtpctcpo.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_WrfVjpcVFc1rg2nc1pxC5Q_HAOL0_xx";
 const DEFAULT_CENTER = [37.3294709, -121.8947723];
@@ -602,34 +602,18 @@ function renderTravelPlan(plan) {
   elements.plannerResult.hidden = false;
 }
 
-function extractAiText(response) {
-  if (typeof response === "string") return response;
-  if (typeof response?.message?.content === "string") return response.message.content;
-  if (Array.isArray(response?.message?.content)) {
-    return response.message.content.map((item) => item?.text || item?.content || "").join("\n").trim();
-  }
-  if (typeof response?.text === "string") return response.text;
-  return "";
-}
-
 async function addAiSchedule(plan) {
-  if (!window.puter?.ai?.chat || !plan.stops.length) return false;
+  if (!currentSession || !plan.stops.length) return false;
   const accountContext = plan.groups.map((group, dayIndex) => ({
     day: dayIndex + 1,
     city: group.name,
     visits: group.accounts.map(({ account, address, ad }) => ({ account, address, ad })),
   }));
-  const aiPrompt = `You are a practical business travel planner. Create a concise day-by-day visit schedule for this request: "${plan.prompt}".
-
-Use only the companies and addresses in this JSON; never invent an account, address, flight, hotel, or meeting time:
-${JSON.stringify(accountContext)}
-
-Preserve the city order. Suggest sensible morning/afternoon sequencing, a lunch or buffer, and when to drive to the next city. Clearly label travel-time estimates as approximate and advise the traveler to confirm meetings and live traffic. Keep the answer under 250 words.`;
-  const response = await Promise.race([
-    window.puter.ai.chat(aiPrompt),
-    new Promise((_, reject) => window.setTimeout(() => reject(new Error("AI response timed out.")), 15000)),
-  ]);
-  const text = extractAiText(response);
+  const { data, error } = await cloud.functions.invoke("plan-trip", {
+    body: { prompt: plan.prompt, itinerary: accountContext },
+  });
+  if (error) throw error;
+  const text = typeof data?.plan === "string" ? data.plan.trim() : "";
   if (!text) return false;
   const section = document.querySelector("#planner-ai-section");
   const copy = document.querySelector("#planner-ai-copy");
