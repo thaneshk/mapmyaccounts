@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
-    <link rel="stylesheet" href="styles.css?v=2026-12-10.2" />
+    <link rel="stylesheet" href="styles.css?v=2026-12-10.3" />
   </head>
   <body class="is-locked">
     <section class="access-gate" id="access-gate" aria-labelledby="access-title">
@@ -51,7 +51,7 @@
             <strong id="profile-name-display">Default workspace</strong>
             <small id="profile-email-display">Not signed in</small>
           </div>
-          <button class="profile-create-button" id="profile-action-button" type="button">Create profile</button>
+          <button class="profile-create-button" id="profile-action-button" type="button">Sign Up / Sign In</button>
         </section>
 
         <section class="summary" aria-label="Map summary">
@@ -82,6 +82,7 @@
           <a class="button button-download is-disabled" id="template-download" href="assets/Map_My_Accounts_Template.xlsx" download aria-disabled="true">Download template</a>
           <button class="button button-primary" id="upload-button" type="button">Upload completed file</button>
           <button class="button button-secondary" id="reset-button" type="button">Reset to Default</button>
+          <button class="button button-secondary" id="reset-thanesh-button" type="button">Reset to Thanesh's</button>
           <input id="file-input" type="file" accept=".xlsx,.xls,.csv" hidden />
         </div>
 
@@ -132,7 +133,7 @@
       <form class="profile-form" id="profile-form" method="dialog">
         <button class="dialog-close" id="profile-dialog-close" type="button" aria-label="Close">×</button>
         <p class="access-eyebrow">Personal workspace</p>
-        <h2 id="profile-dialog-title">Create or open your profile</h2>
+        <h2 id="profile-dialog-title">Sign Up or Sign In</h2>
         <p id="profile-dialog-copy">Create a cloud profile so your account sheet follows you across devices.</p>
         <label class="field" id="profile-name-field" for="profile-name">
           <span>Your name</span>
@@ -159,6 +160,6 @@
     <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="app.js?v=2026-12-10.2"></script>
+    <script src="app.js?v=2026-12-10.3"></script>
   </body>
 </html>

@@ -1,7 +1,8 @@
 const DATA_URL = "data/accounts.json";
+const THANESH_DATA_URL = "data/thanesh-accounts.json";
 const ACCESS_KEY = "map-my-accounts-access";
 const SHARED_PASSWORD = "letsgotoclub";
-const APP_VERSION = "2026-12-10.2";
+const APP_VERSION = "2026-12-10.3";
 const SUPABASE_URL = "https://ltkqdlrdtyrrdtpctcpo.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_WrfVjpcVFc1rg2nc1pxC5Q_HAOL0_xx";
 const DEFAULT_CENTER = [37.3294709, -121.8947723];
@@ -24,6 +25,7 @@ const elements = {
   uploadButton: document.querySelector("#upload-button"),
   templateDownload: document.querySelector("#template-download"),
   resetButton: document.querySelector("#reset-button"),
+  resetThaneshButton: document.querySelector("#reset-thanesh-button"),
   fileInput: document.querySelector("#file-input"),
   status: document.querySelector("#status"),
   badge: document.querySelector("#dataset-badge"),
@@ -92,6 +94,7 @@ const clusters = L.markerClusterGroup({
 map.addLayer(clusters);
 
 let defaultData = [];
+let thaneshData = [];
 let activeData = [];
 let markerById = new Map();
 let currentViewMode = "default";
@@ -112,7 +115,7 @@ function renderProfileState() {
   elements.profileAvatar.title = name;
   elements.profileNameDisplay.textContent = name;
   elements.profileEmailDisplay.textContent = currentSession?.user?.email || "Not signed in";
-  elements.profileActionButton.textContent = signedIn ? "Sign out" : "Create profile";
+  elements.profileActionButton.textContent = signedIn ? "Sign out" : "Sign Up / Sign In";
   elements.uploadButton.disabled = !signedIn;
   elements.uploadButton.title = signedIn
     ? `Upload a sheet for ${name}`
@@ -726,6 +729,31 @@ elements.resetButton.addEventListener("click", async () => {
     elements.resetButton.disabled = false;
   }
 });
+elements.resetThaneshButton.addEventListener("click", async () => {
+  elements.resetThaneshButton.disabled = true;
+  try {
+    if (currentSession && currentProfile) {
+      const accountRows = thaneshData.map(({ ad, account, address, lat, lng }) => ({ ad, account, address, lat, lng }));
+      const { error } = await cloud.rpc("replace_my_accounts", {
+        account_rows: accountRows,
+        source_file_name: "Thanesh's Account List",
+      });
+      if (error) throw error;
+      currentProfile.source_file = "Thanesh's Account List";
+      currentProfile.dataset_updated_at = new Date().toISOString();
+      applyDataset(thaneshData, `${currentProfile.display_name} · Thanesh's Account List`);
+      setStatus(`Loaded and saved all ${thaneshData.length} accounts from Thanesh's Account List.`);
+    } else {
+      applyDataset(thaneshData, "Thanesh's Account List");
+      setStatus(`Showing all ${thaneshData.length} accounts from Thanesh's Account List.`);
+    }
+  } catch (error) {
+    console.error(error);
+    setStatus(error.message || "Thanesh's Account List could not be loaded.", true);
+  } finally {
+    elements.resetThaneshButton.disabled = false;
+  }
+});
 elements.profileActionButton.addEventListener("click", async () => {
   if (!currentSession) {
     openProfileDialog();
@@ -797,9 +825,9 @@ if (sessionStorage.getItem(ACCESS_KEY) === "granted") {
 
 async function initialize() {
   try {
-    const response = await fetch(DATA_URL);
-    if (!response.ok) throw new Error("Could not load the account dataset.");
-    defaultData = await response.json();
+    const [defaultResponse, thaneshResponse] = await Promise.all([fetch(DATA_URL), fetch(THANESH_DATA_URL)]);
+    if (!defaultResponse.ok || !thaneshResponse.ok) throw new Error("Could not load the account datasets.");
+    [defaultData, thaneshData] = await Promise.all([defaultResponse.json(), thaneshResponse.json()]);
     await loadCloudWorkspace();
   } catch (error) {
     console.error(error);
