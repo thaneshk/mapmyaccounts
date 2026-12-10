@@ -415,8 +415,10 @@ h1 {
 .map-badge {
   position: absolute;
   z-index: 500;
-  top: 18px;
-  right: 78px;
+  right: 70px;
+  bottom: 24px;
+  max-width: min(48vw, 420px);
+  overflow: hidden;
   padding: 9px 13px;
   color: #fff;
   background: rgba(16, 38, 54, 0.9);
@@ -426,30 +428,15 @@ h1 {
   backdrop-filter: blur(8px);
   font-size: 0.78rem;
   font-weight: 750;
-}
-
-.lock-button {
-  position: absolute;
-  z-index: 500;
-  top: 18px;
-  right: 18px;
-  min-height: 35px;
-  padding: 0 13px;
-  color: var(--navy);
-  background: rgba(255,255,255,0.94);
-  border: 1px solid rgba(16,38,54,0.14);
-  border-radius: 999px;
-  box-shadow: var(--shadow);
-  font-size: 0.78rem;
-  font-weight: 800;
-  cursor: pointer;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .planner-open-button {
   position: absolute;
   z-index: 500;
   top: 18px;
-  right: 270px;
+  right: 18px;
   min-height: 36px;
   padding: 0 16px;
   color: #fff;
@@ -658,8 +645,7 @@ h1 {
     transform: translateX(-50%);
     font-weight: 800;
   }
-  .map-badge { top: 12px; right: 68px; }
-  .lock-button { top: 12px; right: 12px; }
+  .map-badge { top: auto; right: 12px; bottom: 146px; max-width: calc(100% - 24px); }
   .planner-open-button { top: auto; right: 16px; bottom: 28px; min-height: 48px; padding: 0 20px; }
   .planner-drawer { width: min(100%, 430px); }
 }

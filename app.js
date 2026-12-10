@@ -2,7 +2,7 @@ const DATA_URL = "data/accounts.json";
 const THANESH_DATA_URL = "data/thanesh-accounts.json";
 const ACCESS_KEY = "map-my-accounts-access";
 const SHARED_PASSWORD = "letsgotoclub";
-const APP_VERSION = "2026-12-10.4";
+const APP_VERSION = "2026-12-10.6";
 const SUPABASE_URL = "https://ltkqdlrdtyrrdtpctcpo.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_WrfVjpcVFc1rg2nc1pxC5Q_HAOL0_xx";
 const DEFAULT_CENTER = [37.3294709, -121.8947723];
@@ -31,7 +31,6 @@ const elements = {
   badge: document.querySelector("#dataset-badge"),
   sidebar: document.querySelector(".sidebar"),
   mobilePanelButton: document.querySelector("#mobile-panel-button"),
-  lockButton: document.querySelector("#lock-button"),
   profileActionButton: document.querySelector("#profile-action-button"),
   profileDialog: document.querySelector("#profile-dialog"),
   profileForm: document.querySelector("#profile-form"),
@@ -69,11 +68,6 @@ function unlockApp() {
     map.invalidateSize();
     applyMapView();
   }, 120);
-}
-
-function lockApp() {
-  sessionStorage.removeItem(ACCESS_KEY);
-  window.location.reload();
 }
 
 const map = L.map("map", { zoomControl: false, worldCopyJump: true }).setView(DEFAULT_CENTER, DEFAULT_ZOOM);
@@ -792,7 +786,6 @@ elements.plannerSubmit.addEventListener("click", buildTravelPlan);
 elements.plannerPrompt.addEventListener("keydown", (event) => {
   if ((event.metaKey || event.ctrlKey) && event.key === "Enter") buildTravelPlan();
 });
-elements.lockButton.addEventListener("click", lockApp);
 elements.accessForm.addEventListener("submit", (event) => {
   event.preventDefault();
   if (elements.accessPassword.value === SHARED_PASSWORD) {
