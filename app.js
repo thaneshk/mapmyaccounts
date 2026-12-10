@@ -2,7 +2,7 @@ const DATA_URL = "data/accounts.json";
 const THANESH_DATA_URL = "data/thanesh-accounts.json";
 const ACCESS_KEY = "map-my-accounts-access";
 const SHARED_PASSWORD = "letsgotoclub";
-const APP_VERSION = "2026-12-10.8";
+const APP_VERSION = "2026-12-10.9";
 const SUPABASE_URL = "https://ltkqdlrdtyrrdtpctcpo.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_WrfVjpcVFc1rg2nc1pxC5Q_HAOL0_xx";
 const DEFAULT_CENTER = [37.3294709, -121.8947723];
@@ -204,11 +204,12 @@ function populateAdFilter() {
 }
 
 function filteredData() {
-  const query = elements.search.value.trim().toLowerCase();
+  const query = normalizeLocationText(elements.search.value);
   const ad = elements.adFilter.value;
   return activeData.filter((record) => {
     const matchesAd = !ad || record.ad === ad;
-    const haystack = `${record.account} ${record.address} ${record.ad}`.toLowerCase();
+    const location = locationFromAddress(record.address);
+    const haystack = normalizeLocationText(`${record.account} ${record.address} ${record.ad} ${location.stateName}`);
     return matchesAd && (!query || haystack.includes(query));
   });
 }
@@ -478,6 +479,23 @@ const CITY_COORDINATES = {
   "Washington DC": [38.9072, -77.0369],
 };
 
+const US_STATE_NAMES = {
+  AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California",
+  CO: "Colorado", CT: "Connecticut", DE: "Delaware", FL: "Florida", GA: "Georgia",
+  HI: "Hawaii", ID: "Idaho", IL: "Illinois", IN: "Indiana", IA: "Iowa",
+  KS: "Kansas", KY: "Kentucky", LA: "Louisiana", ME: "Maine", MD: "Maryland",
+  MA: "Massachusetts", MI: "Michigan", MN: "Minnesota", MS: "Mississippi", MO: "Missouri",
+  MT: "Montana", NE: "Nebraska", NV: "Nevada", NH: "New Hampshire", NJ: "New Jersey",
+  NM: "New Mexico", NY: "New York", NC: "North Carolina", ND: "North Dakota", OH: "Ohio",
+  OK: "Oklahoma", OR: "Oregon", PA: "Pennsylvania", RI: "Rhode Island", SC: "South Carolina",
+  SD: "South Dakota", TN: "Tennessee", TX: "Texas", UT: "Utah", VT: "Vermont",
+  VA: "Virginia", WA: "Washington", WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming",
+  DC: "District of Columbia",
+};
+const US_STATE_ABBREVIATIONS = Object.fromEntries(
+  Object.entries(US_STATE_NAMES).map(([abbreviation, name]) => [normalizeLocationText(name), abbreviation]),
+);
+
 function milesBetween(first, second) {
   const toRadians = (value) => value * Math.PI / 180;
   const [lat1, lng1] = first;
@@ -489,37 +507,99 @@ function milesBetween(first, second) {
   return 3958.8 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-function cityFromAddress(address) {
+function normalizeLocationText(value) {
+  return String(value || "")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\bst\.?\s+/g, "st ")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function locationFromAddress(address) {
   const parts = String(address).split(",").map((part) => part.trim()).filter(Boolean);
-  const stateIndex = parts.findIndex((part) => /^[A-Z]{2}(?:\s+\d{5}(?:-\d{4})?)?$/i.test(part));
-  if (stateIndex > 0) return parts[stateIndex - 1];
-  return parts.length >= 3 ? parts[parts.length - 2] : "";
+  let stateIndex = -1;
+  let stateAbbr = "";
+  parts.some((part, index) => {
+    const stateText = part.replace(/\s+\d{5}(?:-\d{4})?$/, "").trim();
+    const abbreviation = stateText.toUpperCase();
+    if (US_STATE_NAMES[abbreviation]) {
+      stateIndex = index;
+      stateAbbr = abbreviation;
+      return true;
+    }
+    const fullNameMatch = US_STATE_ABBREVIATIONS[normalizeLocationText(stateText)];
+    if (fullNameMatch) {
+      stateIndex = index;
+      stateAbbr = fullNameMatch;
+      return true;
+    }
+    return false;
+  });
+  const city = stateIndex > 0 ? parts[stateIndex - 1] : (parts.length >= 3 ? parts[parts.length - 2] : "");
+  return { city, stateAbbr, stateName: US_STATE_NAMES[stateAbbr] || "" };
 }
 
 function destinationCatalog() {
-  const catalog = Object.entries(CITY_COORDINATES).map(([name, coordinates]) => ({ name, coordinates }));
-  const dynamic = new Map();
+  const cities = new Map(Object.entries(CITY_COORDINATES).map(([name, coordinates]) => [
+    normalizeLocationText(name),
+    { name, coordinates, aliases: [name], scope: "city", stateAbbr: "" },
+  ]));
+  const dynamicCities = new Map();
+  const states = new Map();
   activeData.forEach((record) => {
-    const city = cityFromAddress(record.address);
+    const { city, stateAbbr, stateName } = locationFromAddress(record.address);
     if (!city || !Number.isFinite(record.lat) || !Number.isFinite(record.lng)) return;
-    const key = city.toLowerCase();
-    if (!dynamic.has(key)) dynamic.set(key, { name: city, points: [] });
-    dynamic.get(key).points.push([record.lat, record.lng]);
+    const cityKey = `${normalizeLocationText(city)}|${stateAbbr}`;
+    if (!dynamicCities.has(cityKey)) dynamicCities.set(cityKey, { name: city, stateAbbr, stateName, points: [] });
+    dynamicCities.get(cityKey).points.push([record.lat, record.lng]);
+    if (stateAbbr) {
+      if (!states.has(stateAbbr)) states.set(stateAbbr, { name: stateName, stateAbbr, points: [] });
+      states.get(stateAbbr).points.push([record.lat, record.lng]);
+    }
   });
-  dynamic.forEach(({ name, points }, key) => {
-    if (catalog.some((city) => city.name.toLowerCase() === key)) return;
+  dynamicCities.forEach(({ name, stateAbbr, stateName, points }) => {
     const coordinates = points.reduce((sum, point) => [sum[0] + point[0], sum[1] + point[1]], [0, 0])
       .map((value) => value / points.length);
-    catalog.push({ name, coordinates });
+    const baseKey = normalizeLocationText(name);
+    const aliases = [name];
+    if (stateAbbr) aliases.push(`${name} ${stateAbbr}`, `${name} ${stateName}`);
+    const existing = cities.get(baseKey);
+    if (existing) {
+      existing.aliases = [...new Set([...existing.aliases, ...aliases])];
+      existing.stateAbbr ||= stateAbbr;
+      return;
+    }
+    cities.set(`${baseKey}|${stateAbbr}`, { name, coordinates, aliases, scope: "city", stateAbbr });
   });
-  return catalog;
+  const stateDestinations = [...states.values()].map(({ name, stateAbbr, points }) => ({
+    name,
+    stateAbbr,
+    scope: "state",
+    aliases: [name, stateAbbr],
+    coordinates: points.reduce((sum, point) => [sum[0] + point[0], sum[1] + point[1]], [0, 0])
+      .map((value) => value / points.length),
+  }));
+  return [...cities.values(), ...stateDestinations];
 }
 
 function findDestinations(prompt) {
-  const query = prompt.toLowerCase();
-  return destinationCatalog()
-    .map((city) => ({ ...city, index: query.indexOf(city.name.toLowerCase()) }))
-    .filter((city) => city.index >= 0)
+  const query = normalizeLocationText(prompt);
+  const paddedQuery = ` ${query} `;
+  const matches = destinationCatalog()
+    .map((destination) => {
+      const aliasMatches = destination.aliases
+        .map((alias) => normalizeLocationText(alias))
+        .map((alias) => ({ alias, index: paddedQuery.indexOf(` ${alias} `) }))
+        .filter(({ index }) => index >= 0)
+        .sort((a, b) => a.index - b.index || b.alias.length - a.alias.length);
+      return aliasMatches.length ? { ...destination, index: aliasMatches[0].index } : null;
+    })
+    .filter(Boolean);
+  const matchedCityStates = new Set(matches.filter(({ scope }) => scope === "city").map(({ stateAbbr }) => stateAbbr).filter(Boolean));
+  return matches
+    .filter(({ scope, stateAbbr }) => scope !== "state" || !matchedCityStates.has(stateAbbr))
     .sort((a, b) => a.index - b.index);
 }
 
@@ -539,12 +619,15 @@ function nearestNeighbor(records, origin) {
 function createTravelPlan(prompt) {
   const destinations = findDestinations(prompt);
   if (!destinations.length) {
-    throw new Error("Name at least one city, such as Miami, Orlando, Seattle, or San Jose.");
+    throw new Error("Name at least one city or state, such as St. Louis, Missouri, Miami, or Florida.");
   }
   const assigned = new Set();
   const groups = destinations.map((destination) => {
     const nearby = activeData.filter((record) => {
       if (assigned.has(record.id) || !Number.isFinite(record.lat) || !Number.isFinite(record.lng)) return false;
+      if (destination.scope === "state") {
+        return locationFromAddress(record.address).stateAbbr === destination.stateAbbr;
+      }
       return milesBetween(destination.coordinates, [record.lat, record.lng]) <= 100;
     });
     const accounts = nearestNeighbor(nearby, destination.coordinates);
@@ -580,7 +663,7 @@ function renderTravelPlan(plan) {
   const sections = plan.groups.map((group, dayIndex) => {
     const visits = group.accounts.length
       ? `<ol>${group.accounts.map((record) => `<li><strong>${escapeHtml(record.account)}</strong>${escapeHtml(record.address)}<br>AD · ${escapeHtml(record.ad)}</li>`).join("")}</ol>`
-      : `<p class="no-visits">No uploaded accounts were found within 100 miles of ${escapeHtml(group.name)}.</p>`;
+      : `<p class="no-visits">No uploaded accounts were found ${group.scope === "state" ? "in" : "within 100 miles of"} ${escapeHtml(group.name)}.</p>`;
     return `<section><h3>Day ${dayIndex + 1} · ${escapeHtml(group.name)}</h3>${visits}</section>`;
   }).join("");
   elements.plannerResult.innerHTML = `${sections}<section id="planner-ai-section" hidden><h3>AI-recommended schedule</h3><div class="planner-ai-copy" id="planner-ai-copy"></div></section>`;
@@ -779,7 +862,7 @@ elements.mobilePanelButton.addEventListener("click", () => toggleMobilePanel());
 elements.plannerOpenButton.addEventListener("click", () => togglePlanner(true));
 elements.plannerCloseButton.addEventListener("click", () => togglePlanner(false));
 elements.plannerExample.addEventListener("click", () => {
-  elements.plannerPrompt.value = "I am travelling to Miami. What should my travel plan be? Could I also visit accounts in Orlando?";
+  elements.plannerPrompt.value = "I am travelling to St. Louis, Missouri. What should my travel plan be?";
   elements.plannerPrompt.focus();
 });
 elements.plannerSubmit.addEventListener("click", buildTravelPlan);
